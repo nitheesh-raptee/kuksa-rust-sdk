@@ -17,6 +17,8 @@ pub use crate::proto::kuksa::val::v1 as v1_proto;
 pub use crate::proto::kuksa::val::v2 as v2_proto;
 pub use crate::proto::sdv::databroker::v1 as sdv_proto;
 
+pub mod ffi;
+
 pub mod kuksa {
     pub mod common;
     pub mod val {
