@@ -285,8 +285,31 @@ impl std::fmt::Display for TokenError {
 }
 
 pub fn to_uri(uri: impl AsRef<str>) -> Result<Uri, String> {
-    let uri = uri
-        .as_ref()
+    let raw = uri.as_ref();
+    if let Some(rest) = raw.strip_prefix("unix:") {
+        let path = if let Some(after_slashes) = rest.strip_prefix("//") {
+            after_slashes
+                .strip_prefix("localhost")
+                .unwrap_or(after_slashes)
+        } else {
+            rest
+        };
+        if path.is_empty() || path == "/" {
+            return Err("No Unix socket path specified".to_owned());
+        }
+        if !path.starts_with('/') {
+            return Err(
+                "Unix socket path must be absolute (e.g. unix:///run/kuksa/databroker.sock)"
+                    .to_owned(),
+            );
+        }
+        // `http::Uri` requires a non-empty authority when a scheme is present.
+        return format!("unix://localhost{path}")
+            .parse::<tonic::transport::Uri>()
+            .map_err(|err| format!("{err}"));
+    }
+
+    let uri = raw
         .parse::<tonic::transport::Uri>()
         .map_err(|err| format!("{err}"))?;
     let mut parts = uri.into_parts();
@@ -363,10 +386,20 @@ impl Client {
     }
 
     async fn try_create_channel(&mut self) -> Result<&Channel, ClientError> {
+        let is_unix = self.uri.scheme_str() == Some("unix");
+
         #[cfg(feature = "tls")]
-        let mut builder = tonic::transport::Channel::builder(self.uri.clone());
+        let mut builder = if is_unix {
+            tonic::transport::Channel::from_static("http://[::]:50051")
+        } else {
+            tonic::transport::Channel::builder(self.uri.clone())
+        };
         #[cfg(not(feature = "tls"))]
-        let builder = tonic::transport::Channel::builder(self.uri.clone());
+        let builder = if is_unix {
+            tonic::transport::Channel::from_static("http://[::]:50051")
+        } else {
+            tonic::transport::Channel::builder(self.uri.clone())
+        };
 
         #[cfg(feature = "tls")]
         if let Some(tls_config) = &self.tls_config {
@@ -382,7 +415,31 @@ impl Client {
             }
         }
 
-        match builder.connect().await {
+        let connect_result = if is_unix {
+            #[cfg(unix)]
+            {
+                let socket_path = std::path::PathBuf::from(self.uri.path());
+                builder
+                    .connect_with_connector(tower::service_fn(move |_: Uri| {
+                        let path = socket_path.clone();
+                        async move {
+                            let stream = tokio::net::UnixStream::connect(path).await?;
+                            Ok::<_, std::io::Error>(hyper_util::rt::TokioIo::new(stream))
+                        }
+                    }))
+                    .await
+            }
+            #[cfg(not(unix))]
+            {
+                return Err(ClientError::Connection(
+                    "Unix domain sockets are only supported on Unix platforms".to_owned(),
+                ));
+            }
+        } else {
+            builder.connect().await
+        };
+
+        match connect_result {
             Ok(channel) => {
                 if let Some(subs) = &self.connection_state_subs {
                     subs.send(ConnectionState::Connected).map_err(|err| {

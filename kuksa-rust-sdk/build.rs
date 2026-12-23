@@ -65,5 +65,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &["kuksa-proto/proto"],
         )?;
 
+    #[cfg(feature = "ffi")]
+    generate_c_header()?;
+
+    Ok(())
+}
+
+#[cfg(feature = "ffi")]
+fn generate_c_header() -> Result<(), Box<dyn std::error::Error>> {
+    let crate_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
+    let config_path = crate_dir.join("cbindgen.toml");
+    let config = cbindgen::Config::from_file(&config_path)?;
+    let out_path = crate_dir.join("include").join("kuksa.h");
+    if let Some(parent) = out_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    println!("cargo:rerun-if-changed=cbindgen.toml");
+    println!("cargo:rerun-if-changed=src/ffi/mod.rs");
+    println!("cargo:rerun-if-changed=src/ffi/types.rs");
+    println!("cargo:rerun-if-changed=src/ffi/error.rs");
+    println!("cargo:rerun-if-changed=src/ffi/provider.rs");
+    println!("cargo:rerun-if-changed=src/ffi/v1.rs");
+    println!("cargo:rerun-if-changed=src/ffi/sdv.rs");
+    println!("cargo:rerun-if-changed=src/lib.rs");
+
+    cbindgen::Builder::new()
+        .with_crate(&crate_dir)
+        .with_config(config)
+        .generate()?
+        .write_to_file(&out_path);
+
     Ok(())
 }
