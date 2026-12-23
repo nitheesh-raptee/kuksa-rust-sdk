@@ -277,3 +277,52 @@ async fn read_vehicle_speed() {
     }
 }
 ```
+
+## C bindings
+
+The crate provides a synchronous C API for kuksa.val.v2 scalar values. It includes client
+creation, connection, access-token configuration, value reads, and value publishing.
+Subscriptions and array values are not currently exposed.
+
+Install `cbindgen` and generate the C header from the repository root:
+
+```sh
+cargo install cbindgen
+sh scripts/generate_c_bindings.sh
+```
+
+This writes `include/kuksa_rust_sdk.h`. Build the shared or static library with
+`cargo build -p kuksa-rust-sdk`; outputs are created under `target/debug`.
+Pass `NULL` for the optional error-message output parameter when diagnostics are not
+needed. To receive diagnostics, initialize a `char *error = NULL` and pass `&error`;
+on failure it receives an allocated C string, released with `kuksa_string_free`. A
+string returned by `kuksa_client_get_value` is owned by the `KuksaValue` and must be
+released with `kuksa_value_destroy`.
+
+```c
+#include "kuksa_rust_sdk.h"
+#include <stdio.h>
+
+int main(void) {
+    KuksaClient *client = NULL;
+    char *error = NULL;
+    if (kuksa_client_new("http://localhost:55555", &client, &error) != KuksaStatus_Ok) {
+        fprintf(stderr, "%s\n", error);
+        kuksa_string_free(error);
+        return 1;
+    }
+
+    KuksaValue speed = {
+        .kind = KuksaValueKind_Float,
+        .data = {.float_value = 30.0f},
+    };
+    if (kuksa_client_publish_value(client, "Vehicle.Speed", speed, &error) != KuksaStatus_Ok) {
+        fprintf(stderr, "%s\n", error);
+        kuksa_string_free(error);
+        kuksa_client_destroy(client);
+        return 1;
+    }
+    kuksa_client_destroy(client);
+    return 0;
+}
+```

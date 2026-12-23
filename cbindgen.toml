@@ -1,0 +1,10 @@
+language = "C"
+include_guard = "KUKSA_RUST_SDK_H"
+cpp_compat = true
+usize_is_size_t = true
+
+[enum]
+prefix_with_name = true
+
+[parse]
+parse_deps = false

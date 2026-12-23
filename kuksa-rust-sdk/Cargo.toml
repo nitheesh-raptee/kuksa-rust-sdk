@@ -11,6 +11,9 @@ readme = "../README.md"
 keywords = ["kuksa", "sdk", "sdv", "automotive", "eclipse"]
 categories = ["automotive"]
 
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
 [dependencies]
 futures-core = "0.3.31"
 http = "1"
