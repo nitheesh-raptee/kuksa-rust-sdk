@@ -277,3 +277,18 @@ async fn read_vehicle_speed() {
     }
 }
 ```
+
+## C / C++ Bindings
+
+This branch includes full C FFI bindings generated via `cbindgen` (covering `kuksa.common`, `kuksa.val.v2` including `OpenProviderStream`, `kuksa.val.v1`, and `sdv.databroker.v1`) as well as Unix domain socket (`unix:///path/to/databroker.sock`) support.
+
+- **Full API reference & examples:** [docs/C_API.md](docs/C_API.md)
+- **Generated header:** [kuksa-rust-sdk/include/kuksa.h](kuksa-rust-sdk/include/kuksa.h)
+
+```bash
+# Build without TLS (sufficient for Unix domain sockets)
+cargo build --release -p kuksa-rust-sdk --features ffi
+
+# Build with TLS (define -DKUKSA_TLS in C/C++)
+cargo build --release -p kuksa-rust-sdk --features ffi,tls
+```
