@@ -40,11 +40,13 @@ test-tag = "0.1.4"
 
 [build-dependencies]
 tonic-prost-build = { workspace = true }
-protobuf-src = "1.1.0"
+protobuf-src = { version = "1.1.0", optional = true }
 cbindgen = { version = "0.29", optional = true }
 
 [features]
-# default = ["tls"] # from sdv module?
+default = ["bundled-protoc"]
+bundled-protoc = ["dep:protobuf-src"]
+# tls is optional (not needed for plaintext Unix socket connections)
 tls = ["tonic/tls-ring"]
 ffi = ["dep:cbindgen", "tokio/rt-multi-thread", "tokio/sync"]
 

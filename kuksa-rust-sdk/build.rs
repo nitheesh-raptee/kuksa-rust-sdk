@@ -16,7 +16,12 @@
 use std::{env, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    std::env::set_var("PROTOC", protobuf_src::protoc());
+    println!("cargo:rerun-if-env-changed=PROTOC");
+    println!("cargo:rerun-if-env-changed=PROTOC_INCLUDE");
+    if env::var_os("PROTOC").is_none() {
+        #[cfg(feature = "bundled-protoc")]
+        std::env::set_var("PROTOC", protobuf_src::protoc());
+    }
     tonic_prost_build::configure()
         .compile_well_known_types(false)
         .protoc_arg("--experimental_allow_proto3_optional")
@@ -73,10 +78,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(feature = "ffi")]
 fn generate_c_header() -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-env-changed=KUKSA_SKIP_CBINDGEN");
+    println!("cargo:rerun-if-env-changed=KUKSA_HEADER_OUT_DIR");
+    if env::var("KUKSA_SKIP_CBINDGEN").as_deref() == Ok("1") {
+        return Ok(());
+    }
+
     let crate_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
     let config_path = crate_dir.join("cbindgen.toml");
     let config = cbindgen::Config::from_file(&config_path)?;
-    let out_path = crate_dir.join("include").join("kuksa.h");
+    let out_dir = env::var_os("KUKSA_HEADER_OUT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate_dir.join("include"));
+    let out_path = out_dir.join("kuksa.h");
     if let Some(parent) = out_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
