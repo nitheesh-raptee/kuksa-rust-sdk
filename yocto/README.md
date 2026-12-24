@@ -2,6 +2,8 @@
 
 This directory contains a ready-to-use BitBake recipe for building `kuksa-rust-sdk` C bindings (`libkuksa_rust_sdk` + `kuksa.h` + `kuksa-rust-sdk.pc`) inside Yocto Project (Kirkstone / Scarthgap / Styhead).
 
+For the full C / C++ API reference and examples, see [docs/C_API.md](../docs/C_API.md).
+
 ## What Changed for Yocto
 - `protobuf-src` is now optional behind the default `bundled-protoc` feature so Yocto can pass `--no-default-features` and use `protobuf-native` instead of compiling protobuf C++ from source.
 - [build.rs](../kuksa-rust-sdk/build.rs) respects already-set `PROTOC` and `PROTOC_INCLUDE` environment variables (the recipe sets them to `${STAGING_BINDIR_NATIVE}/protoc` and `${STAGING_INCDIR_NATIVE}`).
